@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>هديتج حسب اجوبتج</title>
+  <style>
+    :root {
+      --violet: #a25bff;
+      --magenta: #ff3b8d;
+      --red: #ff2a2a;
+      --white: #ffffff;
+    }
+    body{
+      margin:0; font-family: "Tajawal", sans-serif;
+      color:#fff;
+      background: url("https://i0.wp.com/picjumbo.com/wp-content/uploads/colorful-love-hearts-wallpaper-free-image.jpg?w=2210&quality=70") no-repeat center center fixed;
+      background-size: cover;
+      min-height:100vh;
+      overflow-x:hidden;
+    }
+    .overlay{ background:rgba(0,0,0,0.55); min-height:100vh; display:grid; place-items:center; padding:20px; }
+    .card{ max-width:820px; width:100%; background: rgba(255, 0, 128, 0.15); backdrop-filter: blur(20px); border-radius:28px; padding:32px; border: 2px solid rgba(255, 77, 166, 0.6); box-shadow:0 0 18px #ff4da6, 0 0 36px #b300b3; animation: glowPulse 3s ease-in-out infinite alternate; position:relative; z-index:10; }
+    @keyframes glowPulse { 0% { box-shadow:0 0 14px var(--magenta), 0 0 28px var(--violet); } 50% { box-shadow:0 0 28px var(--red), 0 0 60px var(--violet); } 100% { box-shadow:0 0 18px var(--magenta), 0 0 36px var(--violet); } }
+    h1{ text-align:center; font-size:2.2rem; color:var(--magenta); text-shadow:0 0 10px var(--violet), 0 0 20px var(--violet); animation: textPulse 2s ease-in-out infinite alternate; }
+    @keyframes textPulse { from { text-shadow:0 0 8px var(--magenta), 0 0 18px var(--violet); } to { text-shadow:0 0 20px var(--red), 0 0 45px var(--violet); } }
+    .btn{ cursor:pointer; padding:12px 22px; border:none; border-radius:20px; font-weight:bold; color:#fff; background:linear-gradient(90deg, var(--magenta), var(--violet)); margin:12px auto; display:block; transition:transform 0.25s ease; box-shadow:0 0 12px var(--magenta), 0 0 22px var(--violet); animation: btnPulse 2.4s ease-in-out infinite alternate; }
+    .btn:hover{ transform:scale(1.05); }
+    @keyframes btnPulse { 0% { box-shadow:0 0 12px var(--violet), 0 0 24px var(--magenta); } 100% { box-shadow:0 0 26px var(--red), 0 0 46px var(--violet); } }
+    .question{ font-size:22px; font-weight:bold; margin:12px 0; text-shadow:0 0 8px var(--violet); animation:textPulse 3s ease-in-out infinite alternate; }
+    .options{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .option{ padding:14px; border-radius:14px; background:rgba(255,255,255,.12); cursor:pointer; border:none; color:#fff; transition:0.3s; box-shadow:0 0 10px var(--magenta); animation: btnPulse 3.6s ease-in-out infinite alternate; }
+    .option:hover{ background:rgba(255,255,255,.26); filter:saturate(1.2); }
+    .option.correct{ background:rgba(0,255,150,.3); box-shadow:0 0 24px #00ff99, 0 0 40px #00ff99; }
+    .option.wrong{ background:rgba(255,0,0,.28); box-shadow:0 0 24px #ff0044, 0 0 40px #ff0044; }
+    .msg{ margin-top:12px; min-height:28px; font-weight:bold; text-shadow:0 0 10px var(--magenta);} 
+    .falling{ position: fixed; top: -20px; font-size: 24px; color:var(--white); text-shadow:0 0 10px var(--violet), 0 0 20px var(--magenta); animation: fall linear forwards; z-index:5; pointer-events:none; filter: drop-shadow(0 0 6px var(--violet)); }
+    @keyframes fall { to { transform: translateY(110vh) rotate(360deg); opacity:0; } }
+  </style>
+</head>
+<body>
+  <div class="overlay">
+    <div class="card">
+      <h1>هديتج حسب اجوبتج</h1>
+
+      <div id="screen-intro">
+        <p style="text-align:center">خنشوف شكد تعرفيني انتي كدها</p>
+        <button class="btn" id="startBtn">يالله انااا كدهااا</button>
+      </div>
+
+      <div id="screen-quiz" style="display:none">
+        <div class="question" id="qText"></div>
+        <div class="options" id="opts"></div>
+        <div class="msg" id="perMsg"></div>
+        <button class="btn" id="nextBtn" disabled>الي وراه بسررعةةة</button>
+      </div>
+
+      <div id="screen-result" style="display:none">
+        <div id="resultTitle" class="question"></div>
+        <p id="resultText"></p>
+        <button class="btn" id="retryBtn">خنعيد بله</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* 🎶 ملفات الصوت */
+    const MUSIC_PATHS = {
+      correct: "sounds/correct.mp3",
+      wrong:   "sounds/wrong.mp3",
+      click:   "sounds/click.mp3",
+      perfect: "music/perfect.mp3",
+      almost:  "music/almost.mp3",
+      start:   "https://www.youtube.com/watch?v=1GKjilVJuf8",
+      retry:   "music/try-again.mp3"
+    };
+
+    const sndCorrect = new Audio(MUSIC_PATHS.correct);
+    const sndWrong   = new Audio(MUSIC_PATHS.wrong);
+    const sndClick   = new Audio(MUSIC_PATHS.click);
+
+    /* 🌹 صور الورود */
+    const FLOWER_IMAGES = [
+      "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTV4QY9_w3P5qpB1db2RqYEhrVRzQhcxREolw&s",
+      "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTV4QY9_w3P5qpB1db2RqYEhrVRzQhcxREolw&s",
+      "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTV4QY9_w3P5qpB1db2RqYEhrVRzQhcxREolw&s"
+    ];
+
+    /* 💖 إنشاء عنصر متساقط */
+    function createFallingElement(type="heart") {
+      const el = document.createElement("span");
+      el.classList.add("falling");
+      el.style.left = Math.random() * 100 + "vw";
+
+      if (type === "heart") {
+        el.textContent = "❤";
+        el.style.color = "#ff4da6";
+        el.style.fontSize = Math.random() * 30 + 30 + "px";
+      } else if (type === "flower") {
+        const img = document.createElement("img");
+        img.src = FLOWER_IMAGES[Math.floor(Math.random() * FLOWER_IMAGES.length)];
+        img.style.width = Math.random() * 50 + 50 + "px";
+        img.style.height = "auto";
+        el.appendChild(img);
+      }
+
+      document.body.appendChild(el);
+
+      const duration = Math.random() * 3 + 4;
+      el.style.animation = `fall ${duration}s linear forwards`;
+
+      setTimeout(() => el.remove(), duration * 2000);
+    }
+
+    /* 💖 تساقط دائم للقلوب */
+    setInterval(() => createFallingElement("heart"), 1500);
+
+    /* 📝 الأسئلة */
+    const QUESTIONS = [
+      { text: "أجمل موعد مثالي بالنسبة لك؟", options: ["على ضوء الشموع", "لعبة فيديو ثنائية", "نزهة تحت النجوم", "طبخ مشترك"], correct: 2, msgYes: "✨ اختيار شاعري!", msgNo: "النجوم كانت تنادينا…" },
+      { text: "أي لون يُشعل الرومانسية أكثر؟", options: ["أحمر", "بنفسجي", "زهري", "أزرق"], correct: 0, msgYes: "❤️ كلاسيكي لا يُقاوم!", msgNo: "الأحمر له سحره الخاص." },
+      { text: "هدية صغيرة تفضّلها؟", options: ["رسالة ورقية", "شوكولا", "زهور", "قائمة تشغيل"], correct: 0, msgYes: "💌 الكلمات تبقى للأبد.", msgNo: "لكن الرسائل لها وقع مختلف." },
+      { text: "أغنية البداية لسهرتنا؟", options: ["موسيقى هادئة", "أغنية حب", "إيقاع راقص", "لا شيء"], correct: 1, msgYes: "🎶 الأغاني تذيب القلوب.", msgNo: "لكن الغناء يترك ذكرى خاصة." },
+      { text: "لو وردة واحدة، أي لون تختار؟", options: ["أحمر", "أبيض", "أصفر", "بنفسجي"], correct: 0, msgYes: "🌹 كلاسيكيات الرومانسية.", msgNo: "لكن الأحمر له معاني عميقة." },
+      { text: "أفضل وقت للرومانسية؟", options: ["الصباح", "المساء", "الليل", "الظهيرة"], correct: 2, msgYes: "🌙 الليل وقت السحر.", msgNo: "لكن الليل له طابع خاص." },
+      { text: "أكثر رمز حب مفضل؟", options: ["❤", "💍", "🌹", "✨"], correct: 0, msgYes: "القلب هو كل شيء.", msgNo: "لكن القلب يبقى الأصدق." }
+    ];
+
+    /* 🎮 منطق اللعبة */
+    const startBtn = document.getElementById("startBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const retryBtn = document.getElementById("retryBtn");
+    const qText = document.getElementById("qText");
+    const opts = document.getElementById("opts");
+    const perMsg = document.getElementById("perMsg");
+    const screenIntro = document.getElementById("screen-intro");
+    const screenQuiz = document.getElementById("screen-quiz");
+    const screenResult = document.getElementById("screen-result");
+    const resultTitle = document.getElementById("resultTitle");
+    const resultText = document.getElementById("resultText");
+
+    let currentQ=0, score=0;
+
+    startBtn.onclick = () => {
+      screenIntro.style.display="none";
+      screenQuiz.style.display="block";
+      currentQ=0; score=0;
+      loadQuestion();
+    };
+
+    function loadQuestion(){
+      const q = QUESTIONS[currentQ];
+      qText.textContent = q.text;
+      opts.innerHTML = "";
+      perMsg.textContent="";
+      q.options.forEach((opt,i)=>{
+        const btn=document.createElement("button");
+        btn.className="option";
+        btn.textContent=opt;
+        btn.onclick=()=>selectAnswer(i);
+        opts.appendChild(btn);
+      });
+      nextBtn.disabled=true;
+    }
+
+    function selectAnswer(i){
+      const q = QUESTIONS[currentQ];
+      const buttons = opts.querySelectorAll(".option");
+      buttons.forEach(b=>b.disabled=true);
+      if(i===q.correct){
+        buttons[i].classList.add("correct");
+        perMsg.textContent=q.msgYes;
+        sndCorrect.play();
+        score++;
+      } else {
+        buttons[i].classList.add("wrong");
+        buttons[q.correct].classList.add("correct");
+        perMsg.textContent=q.msgNo;
+        sndWrong.play();
+      }
+      nextBtn.disabled=false;
+    }
+
+    nextBtn.onclick = ()=>{
+      currentQ++;
+      if(currentQ<QUESTIONS.length){
+        loadQuestion();
+      } else {
+        showResult();
+      }
+    };
+
+    retryBtn.onclick = ()=>{
+      screenResult.style.display="none";
+      screenIntro.style.display="block";
+    };
+
+    function showResult(){
+      screenQuiz.style.display="none";
+      screenResult.style.display="block";
+      if(score===7){
+        resultTitle.textContent="إبهار!";
+        resultText.textContent="أجبت عليها كلها صحيحة!";
+        triggerResultEffects(7);
+      } else if(score===6){
+        resultTitle.textContent="قريب جدًا!";
+        resultText.textContent="أجبت 6 من 7.";
+        triggerResultEffects(6);
+      } else if(score>=3){
+        resultTitle.textContent="جيد!";
+        resultText.textContent=`أجبت ${score} من 7.`;
+        triggerResultEffects(3);
+      } else {
+        resultTitle.textContent="تحتاج للمحاولة";
+        resultText.textContent=`فقط ${score} صحيحة.`;
+      }
+    }
+
+    /* 🌹 مؤثرات النتيجة */
+    function triggerResultEffects(score) {
+      if (score >= 3 && score < 6) {
+        for (let i = 0; i < 10; i++) createFallingElement("heart");
+      } else if (score === 6) {
+        for (let i = 0; i < 20; i++) createFallingElement("heart");
+      } else if (score === 7) {
+        for (let i = 0; i < 25; i++) createFallingElement("heart");
+        for (let i = 0; i < 15; i++) createFallingElement("flower");
+      }
+    }
+  </script>
+</body>
+</html>
